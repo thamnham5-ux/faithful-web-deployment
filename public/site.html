@@ -586,6 +586,7 @@ requestAnimationFrame(f);
 <div class="toast" id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="/voucher-pricing.js"></script>
+<script src="/demo-tags.js"></script>
 <script>
 (function(){
 const SUPPORT='tanchinhuquy@gmail.com',DAYS=7;
@@ -838,7 +839,7 @@ function catalog(o){
   const cnt=h('div',{class:'mono count','aria-live':'polite'}),rail=h('div',{class:'rail'+(o.grid?' grid':'')});
   const chip=(t,v,on)=>h('button',{type:'button',class:'filter'+(on?' active':''),'data-v':v,'aria-pressed':on?'true':'false',text:t});
   const svcRow=h('div',{class:'filters'},chip('TẤT CẢ','all',true),...Object.keys(SVC).filter(k=>!SVC[k].locked).map(k=>chip(SVC[k].name,k,false)));
-  const tagRow=h('div',{class:'filters'},...Object.keys(TAGS).map(k=>chip('#'+TAGS[k],k,false)));
+  const tagRow=h('div',{class:'filters'});
   svcRow.addEventListener('click',e=>{const b=e.target.closest('.filter');if(!b)return;$$('.filter',svcRow).forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});st.svc=b.dataset.v;draw()});
   tagRow.addEventListener('click',e=>{const b=e.target.closest('.filter');if(!b)return;const on=!b.classList.contains('active');b.classList.toggle('active',on);b.setAttribute('aria-pressed',on);on?st.tags.add(b.dataset.v):st.tags.delete(b.dataset.v);draw()});
   q.addEventListener('input',()=>{st.q=q.value;draw()});clr.addEventListener('click',()=>{q.value='';st.q='';draw();q.focus()});
@@ -856,6 +857,9 @@ function catalog(o){
   function draw(){
     const terms=norm(st.q).trim().split(/\s+/).filter(Boolean);
     const base=demos.filter(d=>!o.service||d.service===o.service);
+    const filterTags=CQDemoTags.unique(base.flatMap(d=>d.tags||[]));
+    st.tags.forEach(t=>{if(!filterTags.includes(t))st.tags.delete(t)});
+    tagRow.replaceChildren(...filterTags.map(t=>chip('#'+(TAGS[t]||t.toUpperCase()),t,st.tags.has(t))));
     const list=base.filter(d=>{
       if(st.svc!=='all'&&d.service!==st.svc)return false;
       if(![...st.tags].every(t=>d.tags.includes(t)))return false;
@@ -1866,15 +1870,16 @@ function adminDemos(){
     vis:h('select',{class:'sel'},...[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].map(n=>h('option',{value:n,text:'Màu '+n,selected:e&&e.visual===n?'':null}))),
     st:h('select',{class:'sel'},...Object.keys(DST).map(k=>h('option',{value:k,text:DST[k],selected:e&&e.status===k?'':null}))),
     url:h('input',{type:'url',value:e?e.url||'':'',placeholder:'https://... (để trống nếu chưa có)'}),
-    sup:h('textarea',{rows:'4',placeholder:'Mỗi dòng một mục hỗ trợ'})};
+    sup:h('textarea',{rows:'4',placeholder:'Mỗi dòng một mục hỗ trợ'}),
+    tags:h('textarea',{rows:'2',placeholder:'vd: Cổ đại, Tận thế, Kỳ ảo'})};
   f.sup.value=e?(e.support||[]).join('\n'):'';
-  const tg=Object.keys(TAGS).map(k=>{const c=h('input',{type:'checkbox',value:k});if(e&&e.tags.includes(k))c.checked=true;return c});
+  f.tags.value=e?(e.tags||[]).map(t=>TAGS[t]||t).join(', '):'';
   const pv=h('div',{class:'sample pv'},h('div',{class:'vis'}));const setPv=()=>pv.className='sample pv s'+f.vis.value;f.vis.addEventListener('change',setPv);setPv();
   const err=h('div',{class:'formerr'});
   const fm=h('form',{class:'item'},h('div',{class:'c mono',text:e?'SỬA DEMO '+e.code:'THÊM DEMO MỚI'}),
     h('label',{class:'fld'},h('span',{text:'MÃ SỐ'}),f.code),h('label',{class:'fld'},h('span',{text:'TÊN DEMO *'}),f.name),
     h('label',{class:'fld'},h('span',{text:'DỊCH VỤ'}),f.svc),
-    h('div',{class:'fld'},h('span',{text:'TAG (thể loại / phong cách)'}),h('div',{class:'chks'},...tg.map((c,i)=>h('label',{class:'chk'},c,h('span',{text:'#'+TAGS[Object.keys(TAGS)[i]]}))))),
+    h('label',{class:'fld'},h('span',{text:'THỂ LOẠI / TAG (ngăn cách bằng dấu phẩy hoặc xuống dòng)'}),f.tags),
     h('div',{class:'fld'},h('span',{text:'MÀU HIỂN THỊ'}),h('div',{class:'row2'},f.vis,pv)),
     h('label',{class:'fld'},h('span',{text:'LINK DEMO'}),f.url),h('label',{class:'fld'},h('span',{text:'HỖ TRỢ PHÁT TRIỂN'}),f.sup),
     h('label',{class:'fld'},h('span',{text:'TRẠNG THÁI'}),f.st),err,
@@ -1883,7 +1888,7 @@ function adminDemos(){
     const url=f.url.value.trim(),support=f.sup.value.split('\n').map(x=>x.trim()).filter(Boolean);
     if(url&&!/^https?:\/\/\S+$/i.test(url)){err.textContent='Link demo chưa hợp lệ.';return}
     const name=f.name.value.trim();if(!name){err.textContent='Vui lòng nhập tên demo.';return}
-    const tags=tg.filter(c=>c.checked).map(c=>c.value);
+    const tags=CQDemoTags.parse(f.tags.value,TAGS);
     let target,extra;
     if(e){target={...e,name,service:f.svc.value,tags,visual:+f.vis.value,status:f.st.value,url,support}}
     else{

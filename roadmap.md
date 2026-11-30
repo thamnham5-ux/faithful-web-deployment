@@ -7,4 +7,5 @@
 - [x] Give each account one automatically applied 5% voucher, usable on one order only.
 - [x] Show voucher and discounted totals in customer and admin order views.
 - [x] Test 5% discount math and voucher availability.
+- [x] Add unlimited administrator-defined demo categories with automatic catalog filters.
 - [ ] Verify signed-in order submission and its saved discounted total; waiting for preview sign-in.
