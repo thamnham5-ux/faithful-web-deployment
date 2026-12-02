@@ -184,6 +184,7 @@ body.sub .home{display:none}.page{display:none}body.sub .page{display:block}body
 .stb.st-processing{background:#7fb2ff}.stb.st-replied{background:var(--pink)}.stb.st-done{background:#8ee6a0}.stb.st-rejected{background:#ff8a7a}
 .ords.top{margin:0 0 14px}
 .adm{max-width:980px}.admlogin{max-width:420px}
+.tag-field>span{color:var(--lime);opacity:1;font-size:11px}.tag-help{margin:-5px 0 8px;opacity:.72}.tag-preview{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:28px;margin:0 0 16px}.tag-chip{display:inline-flex;align-items:center;min-height:28px;padding:5px 9px;border:1px solid var(--lime);border-radius:99px;color:var(--lime);font:500 10px var(--mono)}.tag-empty{font:10px/1.4 var(--mono);opacity:.55}
 .sel{width:100%;background:#1a1a26;color:inherit;border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:12px 14px;font:500 14px var(--sans)}
 .ord .tot{font-size:22px;letter-spacing:-.04em}.kv{display:grid;gap:4px;margin-bottom:12px;opacity:.85;line-height:1.5;word-break:break-word}
 .olist{display:grid;gap:8px;margin-bottom:12px}.oi{display:grid;gap:3px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);font-size:13px;word-break:break-word}.oi .mono{opacity:.75}
@@ -1816,7 +1817,7 @@ function pagePolicy(){
 }
 
 /* ---------- admin ---------- */
-let adminOK=false,aTab='orders',editing=null;
+let adminOK=false,aTab='demos',editing=null;
 async function pageAdmin(){
   reload();$('#sub').replaceChildren(back(),h('span',{class:'kicker',text:'QUẢN TRỊ — CHÍ QUY'}),h('h1',{class:'sp-title'},'ADMIN',h('small',{text:' PANEL'})));
   const box=h('div',{class:'adm'});sub.append(box);
@@ -1871,15 +1872,19 @@ function adminDemos(){
     st:h('select',{class:'sel'},...Object.keys(DST).map(k=>h('option',{value:k,text:DST[k],selected:e&&e.status===k?'':null}))),
     url:h('input',{type:'url',value:e?e.url||'':'',placeholder:'https://... (để trống nếu chưa có)'}),
     sup:h('textarea',{rows:'4',placeholder:'Mỗi dòng một mục hỗ trợ'}),
-    tags:h('textarea',{rows:'2',placeholder:'vd: Cổ đại, Tận thế, Kỳ ảo'})};
+    tags:h('textarea',{rows:'2',placeholder:'vd: Cổ đại, Tận thế, Kỳ ảo, thể loại tự đặt','aria-label':'Thể loại tự do, phân cách bằng dấu phẩy hoặc xuống dòng'})};
   f.sup.value=e?(e.support||[]).join('\n'):'';
   f.tags.value=e?(e.tags||[]).map(t=>TAGS[t]||t).join(', '):'';
+  const tagPreview=h('div',{class:'tag-preview','aria-live':'polite'});
+  const drawTagPreview=()=>{const values=CQDemoTags.parse(f.tags.value,TAGS);if(values.length)tagPreview.replaceChildren(...values.map(t=>h('span',{class:'tag-chip',text:'#'+(TAGS[t]||t.toUpperCase())})));else tagPreview.replaceChildren(h('span',{class:'tag-empty',text:'Tag bạn nhập sẽ hiển thị tại đây.'}))};
+  f.tags.addEventListener('input',drawTagPreview);drawTagPreview();
   const pv=h('div',{class:'sample pv'},h('div',{class:'vis'}));const setPv=()=>pv.className='sample pv s'+f.vis.value;f.vis.addEventListener('change',setPv);setPv();
   const err=h('div',{class:'formerr'});
   const fm=h('form',{class:'item'},h('div',{class:'c mono',text:e?'SỬA DEMO '+e.code:'THÊM DEMO MỚI'}),
     h('label',{class:'fld'},h('span',{text:'MÃ SỐ'}),f.code),h('label',{class:'fld'},h('span',{text:'TÊN DEMO *'}),f.name),
+    h('label',{class:'fld tag-field'},h('span',{text:'THỂ LOẠI / TAG TỰ DO'}),f.tags),
+    h('p',{class:'hint tag-help',text:'Tự đặt tên thể loại. Nhập nhiều tag bằng dấu phẩy hoặc xuống dòng; tag mới sẽ xuất hiện trong bộ lọc kho samples sau khi đăng.'}),tagPreview,
     h('label',{class:'fld'},h('span',{text:'DỊCH VỤ'}),f.svc),
-    h('label',{class:'fld'},h('span',{text:'THỂ LOẠI / TAG (ngăn cách bằng dấu phẩy hoặc xuống dòng)'}),f.tags),
     h('div',{class:'fld'},h('span',{text:'MÀU HIỂN THỊ'}),h('div',{class:'row2'},f.vis,pv)),
     h('label',{class:'fld'},h('span',{text:'LINK DEMO'}),f.url),h('label',{class:'fld'},h('span',{text:'HỖ TRỢ PHÁT TRIỂN'}),f.sup),
     h('label',{class:'fld'},h('span',{text:'TRẠNG THÁI'}),f.st),err,
