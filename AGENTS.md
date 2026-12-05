@@ -16,3 +16,4 @@
 - Keep standalone motion input-neutral with Pointer Events, viewport-entry reveals and viewport-aware sticky stacking; render the liquid background in a fixed logical frame so device aspect ratio does not change its composition, and respect reduced-motion preferences rather than adding touch-only animation loops.
 - Issue and redeem one-time account vouchers transactionally in the database; browser totals are previews only, so concurrent orders cannot reuse a discount.
 - Keep freeform demo tags in a small standalone browser-safe script so the standalone site and its tests share parsing and deduplication rules.
+- Store each optional demo price explanation with its corresponding order item so it remains attached to the proposal without a separate order field.

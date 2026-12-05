@@ -588,6 +588,7 @@ requestAnimationFrame(f);
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="/voucher-pricing.js"></script>
 <script src="/demo-tags.js"></script>
+<script src="/demo-order-reason.js"></script>
 <script>
 (function(){
 const SUPPORT='tanchinhuquy@gmail.com',DAYS=7;
@@ -716,7 +717,7 @@ function addDemo(code,openAfter){
   reload();const d=demoOf(code);
   if(!d)return;if(d.status==='slotout'){toast(code+' đã SLOT OUT');return}
   if(!session){pending=code;openAuth('reg','Tạo tài khoản thành viên để thêm demo vào giỏ hàng. Tài khoản được duyệt tự động, đăng ký xong là mua demo được ngay.');return}
-  if(!cart.some(i=>i.code===code)){cart.push({code,name:d.name,svc:d.service,fb:me().fb||'',email:session,price:'',note:''});saveCart()}
+  if(!cart.some(i=>i.code===code)){cart.push({code,name:d.name,svc:d.service,fb:me().fb||'',email:session,price:'',note:'',reason:''});saveCart()}
   if(openAfter){openDrawer('cart');return}
   toast('Đã thêm '+code+' vào giỏ',{label:'XEM GIỎ',fn:()=>openDrawer('cart')});
 }
@@ -732,6 +733,7 @@ function itemView(it,idx){
   const fb=field('LINK FACEBOOK *',h('input',{type:'url',value:it.fb,placeholder:'https://facebook.com/ten-ban',autocomplete:'url'}));
   const em=field('EMAIL LIÊN HỆ *',h('input',{type:'email',value:it.email,placeholder:'ban@email.com',inputmode:'email'}));
   const pr=field('MỨC GIÁ ĐƯA RA (VND) *',h('input',{type:'text',inputmode:'numeric',value:it.price?Number(it.price).toLocaleString('vi-VN'):'',placeholder:'vd: 5.000.000'}),'Giá bạn đề xuất để mua demo và phát triển thêm theo yêu cầu. Giao dịch bằng chuyển khoản.');
+  const rs=field('LÝ DO ĐỀ XUẤT GIÁ (KHÔNG BẮT BUỘC)',h('textarea',{placeholder:'Bạn dựa vào đâu để đưa ra mức giá này?'}),'Không bắt buộc.');rs.input.value=it.reason||'';
   const nt=h('textarea',{placeholder:'Mô tả ngắn yêu cầu phát triển thêm (không bắt buộc)'});nt.value=it.note||'';
   const sv=()=>store.set('cq_cart_'+session,cart);
   fb.input.addEventListener('input',()=>{it.fb=fb.input.value;fb.set('');sv()});
@@ -739,12 +741,13 @@ function itemView(it,idx){
   em.input.addEventListener('input',()=>{it.email=em.input.value;em.set('');sv()});
   pr.input.addEventListener('input',()=>{it.price=digits(pr.input.value);pr.set('');sv();updTotal()});
   pr.input.addEventListener('blur',()=>{pr.input.value=it.price?Number(it.price).toLocaleString('vi-VN'):''});
+  rs.input.addEventListener('input',()=>{it.reason=rs.input.value;sv()});
   nt.addEventListener('input',()=>{it.note=nt.value;sv()});
   ui[idx]={it,fb,em,pr};
   return h('div',{class:'item'},
     h('div',{class:'ih'},h('div',{},h('div',{class:'c',text:it.code+(SVC[it.svc]?' · '+SVC[it.svc].name:'')}),h('div',{class:'n',text:it.name})),
       h('button',{type:'button',class:'navbtn',text:'XÓA','aria-label':'Xóa '+it.code+' khỏi giỏ',onclick:()=>{cart.splice(idx,1);saveCart();render()}})),
-    fb.w,em.w,pr.w,h('label',{class:'fld'},h('span',{text:'YÊU CẦU THÊM'}),nt));
+    fb.w,em.w,pr.w,rs.w,h('label',{class:'fld'},h('span',{text:'YÊU CẦU THÊM'}),nt));
 }
 const total=()=>cart.reduce((a,i)=>a+(Number(i.price)||0),0);
 const voucherAvailable=()=>window.CQVoucherPricing.available(myVoucher);
@@ -777,7 +780,7 @@ function validate(){
 }
 function orderText(o){
   const L=['ĐƠN ĐẶT DEMO '+o.id,'Ngày tạo: '+fdate(o.at),'Chí Quy phản hồi dự kiến trước: '+fdate(o.due),'Phương thức thanh toán: chuyển khoản','','Thành viên: '+o.name+' <'+o.account+'>',''];
-  o.items.forEach((i,n)=>{L.push((n+1)+'. '+i.code+' — '+i.name,'   Link Facebook: '+i.fb,'   Email liên hệ: '+i.email,'   Mức giá đưa ra: '+money(i.price));if(i.note)L.push('   Yêu cầu thêm: '+i.note);L.push('')});
+  o.items.forEach((i,n)=>{L.push((n+1)+'. '+i.code+' — '+i.name,'   Link Facebook: '+i.fb,'   Email liên hệ: '+i.email,'   Mức giá đưa ra: '+money(i.price));if(i.reason)L.push('   Lý do đề xuất giá: '+i.reason);if(i.note)L.push('   Yêu cầu thêm: '+i.note);L.push('')});
   if(o.voucherCode)L.push('Tạm tính: '+money(o.subtotal),'Voucher '+o.voucherCode+' — giảm 5%: −'+money(o.discount),'Tổng sau ưu đãi: '+money(o.total));
   else L.push('Tổng giá đề xuất: '+money(o.total));
   return L.join('\n');
@@ -788,7 +791,7 @@ async function submitOrder(){
   if(gone.length){cart=cart.filter(i=>!gone.includes(i));saveCart();render();toast('Đã bỏ khỏi giỏ demo SLOT OUT: '+gone.map(i=>i.code).join(', '));return}
   if(!validate()){toast('Vui lòng điền đủ thông tin cho từng demo');return}
   const at=Date.now(),D=new Date(at),id='CQ-'+String(D.getFullYear()).slice(2)+pad(D.getMonth()+1)+pad(D.getDate())+'-'+Math.random().toString(36).slice(2,6).toUpperCase();
-  const {data:saved,error}=await SB.from('orders').insert({id,user_id:uid,account:session,name:me().name||session,fb:me().fb||'',items:cart.map(i=>({...i,price:Number(i.price)})),total:total(),status:'received',created_at:new Date(at).toISOString(),due_at:new Date(at+DAYS*864e5).toISOString()}).select('*').single();
+  const {data:saved,error}=await SB.from('orders').insert({id,user_id:uid,account:session,name:me().name||session,fb:me().fb||'',items:cart.map(i=>({...i,price:Number(i.price),reason:CQDemoOrderReason.normalize(i.reason)})),total:total(),status:'received',created_at:new Date(at).toISOString(),due_at:new Date(at+DAYS*864e5).toISOString()}).select('*').single();
   if(error||!saved){toast('Gửi đơn chưa thành công, vui lòng thử lại');console.error(error);return}
   const o=toOrder(saved);
   if(o.voucherCode&&myVoucher)myVoucher={...myVoucher,used_at:new Date(o.at).toISOString(),used_order_id:o.id};
@@ -1859,7 +1862,7 @@ function adminOrders(){
       h('div',{class:'ih'},h('div',{},h('div',{class:'c',text:o.id+' · '+fdate(o.at)}),h('div',{class:'n',text:o.name})),h('div',{class:'tot',text:money(o.total)})),
       h('div',{class:'mono kv'},h('div',{text:'Tài khoản: '+o.account+(u.approved?' · đã duyệt tự động':'')}),o.voucherCode?h('div',{text:'Tạm tính: '+money(o.subtotal)+' · Voucher '+o.voucherCode+': −'+money(o.discount)}):null,h('div',{text:'Tổng sau ưu đãi: '+money(o.total)}),h('div',{},'Facebook: ',fbOK(o.fb||'')?h('a',{class:'link',href:o.fb,target:'_blank',rel:'noopener noreferrer',text:o.fb}):(o.fb||'—')),h('div',{text:'Phản hồi trước: '+fdate(o.due)})),
       h('div',{class:'olist'},...o.items.map(i=>h('div',{class:'oi'},h('b',{text:i.code+' — '+i.name}),h('span',{class:'mono',text:'Giá đề xuất: '+money(i.price)}),
-        h('span',{class:'mono',text:'FB: '+i.fb+' · Email: '+i.email}),i.note?h('span',{class:'mono',text:'Yêu cầu: '+i.note}):null))),
+        h('span',{class:'mono',text:'FB: '+i.fb+' · Email: '+i.email}),i.reason?h('span',{class:'mono',text:'Lý do đề xuất giá: '+i.reason}):null,i.note?h('span',{class:'mono',text:'Yêu cầu: '+i.note}):null))),
       h('label',{class:'fld'},h('span',{text:'TRẠNG THÁI XỬ LÝ'}),sel)));
   });
   return w;
